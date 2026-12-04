@@ -3,12 +3,16 @@ pluginManagement {
 
     repositories {
         mavenLocal()
+        // 4.0.0 release candidates are published to the Central snapshot repository only.
+        maven("https://central.sonatype.com/repository/maven-snapshots/")
         mavenCentral()
         gradlePluginPortal()
     }
 
     plugins {
         id("com.airbnb.viaduct.settings-gradle-plugin") version viaductVersion
+        id("com.airbnb.viaduct.kotlinapi") version viaductVersion
+        id("com.airbnb.viaduct.javaapi") version viaductVersion
     }
 }
 
@@ -26,6 +30,8 @@ buildscript {
 
 plugins {
     id("com.airbnb.viaduct.settings-gradle-plugin")
+    id("com.airbnb.viaduct.kotlinapi") apply false
+    id("com.airbnb.viaduct.javaapi") apply false
 }
 
 rootProject.name = "viaduct-blogging-app"
@@ -37,6 +43,8 @@ include(":modules:analytics-persistence")
 
 // The root project is both the application and a Viaduct module, so it appears twice below.
 includeViaductApplication {
+    usePlugin("com.airbnb.viaduct.kotlinapi")
+    usePlugin("com.airbnb.viaduct.javaapi")
     project(":")
     modulePackagePrefix("org.tuchscherer.viadapp")
 
@@ -57,6 +65,7 @@ includeViaductApplication {
 dependencyResolutionManagement {
     repositories {
         mavenLocal()
+        maven("https://central.sonatype.com/repository/maven-snapshots/")
         mavenCentral()
         gradlePluginPortal()
     }

@@ -1,5 +1,7 @@
 package org.tuchscherer.complexity
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import viaduct.service.api.ExecutionInput
 import viaduct.service.api.ExecutionResult
 import viaduct.service.api.GraphQLError
@@ -19,16 +21,21 @@ class GuardedViaduct(
     private val guard: QueryComplexityGuard,
 ) : Viaduct {
 
-    override suspend fun execute(executionInput: ExecutionInput, schemaId: SchemaId): ExecutionResult =
+    override suspend fun execute(executionInput: ExecutionInput, schemaId: SchemaId): ExecutionResult.Standard =
         guard.check(executionInput.operationText, executionInput.variables)
             ?.let(::abortResult)
             ?: delegate.execute(executionInput, schemaId)
+
+    override fun reactiveExecute(executionInput: ExecutionInput, schemaId: SchemaId): Flow<ExecutionResult> =
+        guard.check(executionInput.operationText, executionInput.variables)
+            ?.let { flowOf(abortResult(it)) }
+            ?: delegate.reactiveExecute(executionInput, schemaId)
 
     override fun executeAsync(
         executionInput: ExecutionInput,
         schemaId: SchemaId,
         executor: Executor,
-    ): CompletableFuture<ExecutionResult> =
+    ): CompletableFuture<ExecutionResult.Standard> =
         guard.check(executionInput.operationText, executionInput.variables)
             ?.let { CompletableFuture.completedFuture(abortResult(it)) }
             ?: delegate.executeAsync(executionInput, schemaId, executor)
@@ -36,10 +43,12 @@ class GuardedViaduct(
     override fun getAppliedScopes(schemaId: SchemaId): Set<String>? =
         delegate.getAppliedScopes(schemaId)
 
-    private fun abortResult(error: GraphQLError): ExecutionResult = AbortedResult(error)
+    private fun abortResult(error: GraphQLError): ExecutionResult.Standard = AbortedResult(error)
 
-    private class AbortedResult(error: GraphQLError) : ExecutionResult {
+    // toSpecification() below emits an explicit `data: null`, so the data entry is present.
+    private class AbortedResult(error: GraphQLError) : ExecutionResult.Standard {
         override val errors: List<GraphQLError> = listOf(error)
+        override val isDataPresent: Boolean = true
         override val extensions: Map<Any, Any?>? = null
         override fun getData(): Map<String, Any?>? = null
         override fun toSpecification(): Map<String, Any?> = mapOf(
