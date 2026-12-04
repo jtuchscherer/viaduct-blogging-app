@@ -25,6 +25,6 @@ class SchemaRoutingExecutor(private val viaduct: Viaduct) {
         ADMIN(ViaductSchemas.ADMIN),
     }
 
-    suspend fun execute(executionInput: ExecutionInput, audience: Audience): ExecutionResult =
+    suspend fun execute(executionInput: ExecutionInput, audience: Audience): ExecutionResult.Standard =
         viaduct.execute(executionInput, ViaductSchemas.schemaIdFor(audience.schemaId))
 }

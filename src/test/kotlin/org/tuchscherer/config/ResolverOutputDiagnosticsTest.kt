@@ -103,7 +103,7 @@ class ResolverOutputDiagnosticsTest {
         explicitNull: Boolean = false,
         query: String = "{ postsConnection { totalCount } }",
         reports: MutableList<Throwable>,
-    ): ExecutionResult {
+    ): ExecutionResult.Standard {
         val resolver = spyk(PostsConnectionResolver(mockk()))
         coEvery { resolver.resolve(any()) } answers {
             PostsConnection.Builder(firstArg<QueryResolvers.PostsConnection.Context>()).apply {
