@@ -1,6 +1,6 @@
 # Dependabot audit
 
-**Last Updated**: 2026-10-23
+**Last Updated**: 2026-12-10
 
 The original audit below records PR #66. Subsequent dependency maintenance and
 compatibility checks are documented in the follow-up sections.
@@ -370,3 +370,46 @@ inside `waitFor`; all six tests in that file passed five subsequent isolated run
 A clean `npm ci`, the frontend production build, and `npm ls` for the patched
 packages all passed. GitHub alert closure requires these changes to reach the
 default branch; no alerts were dismissed manually. No tests were skipped.
+
+## Frontend security follow-up — 2026-12-10
+
+The frontend lockfile had 12 open GitHub Dependabot alerts: DOMPurify #227 and
+#228, React Router #223–#226, undici #217 and #219–#222, and cross-spawn #229.
+Seven are high and five medium.
+
+| Dependency | Path | Previous lockfile version | Patched version | Fix |
+|---|---|---|---|---|
+| DOMPurify | direct | 3.4.17 | 3.5.1 | Raise the manifest minimum. |
+| React Router | via `react-router-dom` | 7.18.2 | 7.18.7 | Raise the `react-router-dom` minimum; it pins `react-router` to the same version. |
+| undici | jsdom development dependency | 7.29.1 | 7.30.5 | Update the existing npm override; jsdom accepts `^7.25.0`. |
+| cross-spawn | ESLint development dependency | 7.0.6 | 7.1.2 | Lockfile update within ESLint's `^7.0.6` range. |
+
+After these changes `npm audit` still reported ten advisories GitHub had not yet
+raised: minimatch (through ESLint and typescript-eslint, moderate) and zod
+(through `eslint-plugin-react-hooks`, high). `npm audit fix` resolved them within
+existing ranges: ESLint 10.6.0 → 10.16.0, typescript-eslint 8.63.0 → 8.75.0,
+minimatch 10.2.5 → 11.0.12, and zod 4.3.6 → 4.6.7. typescript-eslint 8.75.0 keeps
+the `typescript <6.1.0` peer range, so the TypeScript pin is unaffected. The final
+lockfile passes `npm audit` with zero vulnerabilities.
+
+The DOMPurify advisories need `SAFE_FOR_TEMPLATES`, which the application does
+not set (`src/utils/content.ts` and `src/pages/PostDetailPage.tsx` call
+`sanitize` with defaults). The React Router `redirect()`, Origin validation and
+meta refresh advisories apply to framework and server rendering features the SPA
+does not use; the `matchRoutes` ReDoS applies to client-side route matching. The
+existing sanitization unit tests and the content security browser test from the
+previous follow-up cover the affected rendering paths, so the test audit added no
+tests. No application code changed and the Clean Code audit found nothing to
+refactor.
+
+| Verification | Result |
+|---|---|
+| Backend unit/integration | 564 passed, 0 skipped, 0 failed |
+| Frontend type-check, lint, unit | All checks passed; 134 tests |
+| Frontend production build | Passed |
+| API/query | 167 passed |
+| Browser E2E, Chromium and WebKit | 284 passed, no retries |
+| Browser E2E, Firefox | Not run: Playwright's Firefox failed to launch on the test host (`sandbox_extension_issue_file_to_process ... Operation not permitted`, then a launch timeout). No browser or Playwright package changed. |
+
+GitHub alert closure requires these changes to reach the default branch; no
+alerts were dismissed manually.
