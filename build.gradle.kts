@@ -109,6 +109,10 @@ dependencies {
         testImplementation(libs.httpcore5.h2) {
             because("Enforce HTTP/2 header limits before SETTINGS ACK (GHSA-v3jc-474w-2wm6)")
         }
+        // Ktor's JWT auth brings Guava through jwks-rsa.
+        implementation(libs.guava) {
+            because("Bound memory allocation when deserializing compact collections (GHSA-xxph-c9ww-hj94)")
+        }
     }
 }
 
@@ -120,9 +124,9 @@ application {
 // internal tooling configurations on every project regardless of whether we ever exercise
 // them, each pulling its own dependencies independent of anything we declare:
 //   - swiftExportClasspathResolvable (Kotlin/Native Swift Export worker) transitively
-//     depends on opentelemetry-api/-context 1.41.0, CVE fixed in 1.62.0 — unrelated to the
-//     :modules:ai/tracy-core occurrence already forced via the opentelemetry-bom platform
-//     dependency there (#36).
+//     depends on opentelemetry-api/-context 1.41.0, CVEs fixed in 1.62.0 and 1.67.0 —
+//     unrelated to the :modules:ai/tracy-core occurrence already forced via the
+//     opentelemetry-bom platform dependency there (#36).
 //   - kotlinBouncyCastleConfiguration ("Bouncy Castle dependencies used internally for
 //     library publishing validation tasks. Not used during compilation.", per its own
 //     description) transitively depends on bouncycastle 1.80/1.80.2 — the same CVEs
@@ -132,11 +136,16 @@ val opentelemetryVersion: String = libs.versions.opentelemetry.get()
 val bouncyCastleVersion: String = libs.versions.bouncycastle.get()
 val jacocoVersion: String = libs.versions.jacoco.get()
 val buildToolJacksonVersion: String by project
+val buildToolGuavaVersion: String by project
 allprojects {
     // Subprojects resolve their own plugin graphs even when the root classloader
     // already has patched Jackson. Keep those graphs safe for dependency submission too.
+    // The Java module plugin, applied only in Java subprojects, brings its own Guava.
     buildscript.configurations.configureEach {
-        resolutionStrategy.force("com.fasterxml.jackson:jackson-bom:$buildToolJacksonVersion")
+        resolutionStrategy.force(
+            "com.fasterxml.jackson:jackson-bom:$buildToolJacksonVersion",
+            "com.google.guava:guava:$buildToolGuavaVersion",
+        )
     }
     plugins.withId("org.jetbrains.kotlin.jvm") {
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
@@ -164,6 +173,16 @@ allprojects {
             "org.bouncycastle:bcpkix-jdk18on:$bouncyCastleVersion",
             "org.bouncycastle:bcutil-jdk18on:$bouncyCastleVersion",
         )
+    }
+    // tracy-core brings opentelemetry-extension-kotlin, which from 1.67.0 requires Kotlin
+    // 2.4.21's stdlib and BOM. Viaduct only supports Kotlin 2.2-2.3, and kotlin-reflect 2.4
+    // breaks MockK's relaxed mocks, so keep the runtime on the compiler's Kotlin version.
+    dependencies.components.withModule("io.opentelemetry:opentelemetry-extension-kotlin") {
+        allVariants {
+            withDependencies {
+                removeIf { it.group == "org.jetbrains.kotlin" }
+            }
+        }
     }
 }
 
