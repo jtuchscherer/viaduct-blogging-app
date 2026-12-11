@@ -413,3 +413,63 @@ refactor.
 
 GitHub alert closure requires these changes to reach the default branch; no
 alerts were dismissed manually.
+
+## Backend security follow-up — 2026-12-10
+
+Three Maven alerts were open, all attributed to `settings.gradle.kts`: Guava #231
+(high), OpenTelemetry API #230 (medium) and the Kotlin Gradle plugin #153 (medium).
+This follow-up patches the first two. Kotlin stays blocked by Viaduct.
+
+| Alert | Package | Advisory | Where it resolved | Before → after |
+|---|---|---|---|---|
+| [#231](https://github.com/jtuchscherer/viaduct-blogging-app/security/dependabot/231) | `com.google.guava:guava` | [GHSA-xxph-c9ww-hj94](https://github.com/advisories/GHSA-xxph-c9ww-hj94), affects ≤ 33.7.1-jre | Viaduct's Java module plugin in `:modules:analytics`'s plugin graph; `jwks-rsa` through Ktor's JWT auth at runtime | 33.3.1-jre and 33.6.0-jre → 33.7.2-jre |
+| [#230](https://github.com/jtuchscherer/viaduct-blogging-app/security/dependabot/230) | `io.opentelemetry:opentelemetry-api` | [GHSA-ccrj-gw8r-854m](https://github.com/advisories/GHSA-ccrj-gw8r-854m), affects ≤ 1.66.0 | tracy-core in `:modules:ai`, the application runtime, and the Kotlin plugin's tooling configurations | 1.62.0 → 1.67.0 |
+| [#153](https://github.com/jtuchscherer/viaduct-blogging-app/security/dependabot/153) | `org.jetbrains.kotlin:kotlin-gradle-plugin` | [GHSA-r937-wjx7-w2jp](https://github.com/advisories/GHSA-r937-wjx7-w2jp), affects < 2.4.20-Beta1 | Root build classpath | Remains 2.3.21 |
+
+The settings and root buildscript overrides already selected Guava 33.7.2-jre.
+Viaduct's Java module plugin is applied only in the Java subprojects, so their
+plugin graphs resolved their own Guava. The `allprojects` buildscript override now
+forces Guava with Jackson. A runtime constraint lifts the copy from `jwks-rsa`,
+which the earlier follow-up recorded as outside the affected ranges of #3 and #4
+but which this advisory covers.
+
+The OpenTelemetry catalog version drives both the BOM in `:modules:ai` and the
+`allprojects` force. From 1.67.0, `opentelemetry-extension-kotlin` (a tracy-core
+dependency) requires `kotlin-stdlib` 2.4.21 and imports `kotlin-bom` 2.4.21. That
+moved kotlin-stdlib and kotlin-reflect in the application's runtime and test
+classpaths from 2.3.21 to 2.4.21. With kotlin-reflect 2.4.21, all ten
+`QueryFieldComplexityCalculatorTest` cases failed while creating MockK relaxed
+mocks (`AssertionError: Different tree sizes of bounds`). The same tests pass on
+the previous commit. A component metadata rule removes the Kotlin dependencies
+from that one module, so the runtime returns to the compiler's Kotlin 2.3.21 and
+no Kotlin artifact resolves above it.
+
+Kotlin 2.4.21 with KSP 2.3.15 was tried for #153. Viaduct 3.0.0 rejects it during
+configuration:
+
+> Viaduct requires Kotlin version in the range [2.2, 2.3]. Found: 2.4.21.
+
+The check (`ViaductModulePlugin.validateKotlinVersion`) has no opt-out, and
+Viaduct's `main` branch still builds with Kotlin 2.3.21. #153 remains open.
+
+GitHub Dependency Graph Gradle Plugin 1.4.1, run locally with the init scripts from
+the pinned gradle/actions commit, produced 399 resolved coordinates. Guava appears
+only as 33.7.2-jre and `opentelemetry-api` only as 1.67.0. The snapshot was not
+submitted. Alert closure requires default-branch submission after merge.
+
+The test audit found no application behavior change. Existing JWT and auth tests
+exercise `jwks-rsa`, and the AI module tests use the OpenTelemetry SDK testing
+exporter. The Clean Code audit reflowed one comment. The Guava version is kept in
+both `gradle.properties` (plugin graphs, resolved before the catalog exists) and
+the catalog (runtime), matching the Jackson pattern.
+
+| Verification | Result |
+|---|---|
+| Gradle build including all five Detekt tasks | Passed |
+| Backend unit/integration, all modules | 695 passed, 0 skipped, 0 failed |
+| Frontend type-check, lint, unit | All checks passed; 134 tests |
+| API/query | 167 passed |
+| Browser E2E, Chromium and WebKit | 284 passed, no retries |
+| Browser E2E, Firefox | Not run: Playwright's Firefox failed to launch on the test host (`sandbox_extension_issue_file_to_process ... Operation not permitted`, then a launch timeout; disabling Firefox's content sandbox left a `RenderCompositorSWGL` graphics failure). No frontend dependency changed. |
+
+No alerts were dismissed manually.
