@@ -1,5 +1,5 @@
 [versions]
-viaduct = "3.0.0"
+viaduct = "4.0.0-rc.1-SNAPSHOT"
 kotlin = "2.3.21"
 ksp = "2.3.12"
 jacoco = "0.8.14"
@@ -33,9 +33,8 @@ tracy = "0.1.0"
 opentelemetry = "1.67.0"
 
 [plugins]
-viaduct-application = { id = "com.airbnb.viaduct.application-gradle-plugin", version.ref = "viaduct" }
 viaduct-module-java = { id = "com.airbnb.viaduct.module-java-gradle-plugin", version.ref = "viaduct" }
-viaduct-module = { id = "com.airbnb.viaduct.module-gradle-plugin", version.ref = "viaduct" }
+viaduct-module = { id = "com.airbnb.viaduct.module-kotlin-gradle-plugin", version.ref = "viaduct" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }

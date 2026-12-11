@@ -32,7 +32,7 @@ class GraphQLServerTest {
 
     @Test
     fun `successful execution returns GraphQL JSON`() = testApplication {
-        val result = mockk<ExecutionResult>()
+        val result = mockk<ExecutionResult.Standard>()
         every { result.toSpecification() } returns mapOf("data" to mapOf("posts" to emptyList<Any>()))
         coEvery { executor.execute(any(), SchemaRoutingExecutor.Audience.PUBLIC) } returns result
         application { installGraphQLRoute() }
